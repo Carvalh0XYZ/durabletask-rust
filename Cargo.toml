@@ -2,12 +2,13 @@
 resolver = "2"
 
 [package]
-name = "durabletask"
-version = "0.1.0"
+name = "durabletask-rust"
+version = "0.1.1"
 edition = "2024"
-publish = false
+publish = ["crates-io"]
+repository = "https://github.com/Carvalh0XYZ/durabletask-rust"
 description = "Rust client, worker and replay APIs for Azure Durable Task Scheduler"
-authors = ["The durabletask Rust authors"]
+authors = ["Carvalh0XYZ <david@carvalh0.xyz>"]
 license = "Apache-2.0"
 readme = "CRATE.md"
 rust-version = "1.100"
@@ -19,6 +20,9 @@ include = [
     "/CRATE.md", "/NOTICE", "/LICENSE", "/CHANGELOG.md", "/QUICKSTART.md",
     "/examples/quickstart.rs", "/examples/workflows.rs", "/examples/workflows/**",
 ]
+
+[lib]
+name = "durabletask"
 
 [dependencies]
 anyhow = "1"

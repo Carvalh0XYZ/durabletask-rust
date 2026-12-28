@@ -71,16 +71,16 @@ The binary allows 45 seconds in total, including emulator connection setup and a
 
 ## Check a fresh consumer against the local package
 
-Start with a clean SDK source tree that includes this guide and the example. Use a scratch directory outside any existing Cargo workspace. The steps below assume crate `durabletask` version `0.1.0`. Adjust the archive and path dependency together if the version changes. Packaging stays local.
+Start with a clean SDK source tree that includes this guide and the example. Use a new scratch directory outside any existing Cargo workspace. Packaging stays local.
 
 ```fish
 cd "$sdk_root"
 cargo package --locked -j 1 --target-dir "$scratch/package-build"
-set archive "$scratch/package-build/package/durabletask-0.1.0.crate"
+set archive "$scratch/package-build/package"/durabletask-rust-*.crate
 mkdir "$scratch/consumer"
 cd "$scratch/consumer"
 tar -xzf "$archive"
-set unpacked durabletask-0.1.0
+set unpacked (basename "$archive" .crate)
 ls "$unpacked/QUICKSTART.md" "$unpacked/build.rs" "$unpacked/proto/orchestrator_service.proto"
 mkdir src
 cp "$unpacked/examples/quickstart.rs" src/main.rs
@@ -92,7 +92,7 @@ printf '%s\n' \
     'publish = false' \
     '' \
     '[dependencies]' \
-    'durabletask = { path = "durabletask-0.1.0" }' \
+    "durabletask-rust = { path = \"$unpacked\" }" \
     'anyhow = "1"' \
     'serde_json = "1"' \
     'tokio = { version = "1", features = ["macros", "rt", "time"] }' \
@@ -108,7 +108,7 @@ run_dts_word_count "$consumer" --fail-activity
 echo "Exit status $status"
 ```
 
-Check that the dependency tree resolves `durabletask` inside the unpacked directory. The consumer owns the four additional direct dependencies and its own lockfile. Compare both runs with the success and failure criteria above. Retain the archive, consumer lockfile, dependency tree, output and exit statuses if you need repeatable evidence.
+Check that the dependency tree resolves `durabletask-rust` inside the unpacked directory. The consumer owns the four additional direct dependencies and its own lockfile. Compare both runs with the success and failure criteria above. Retain the archive, consumer lockfile, dependency tree, output and exit statuses if you need repeatable evidence.
 
 ## Clean up local files
 

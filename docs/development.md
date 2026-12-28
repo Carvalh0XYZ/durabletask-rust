@@ -33,11 +33,27 @@ the pinned Go and Python sources and runs their own tests too.
 | `codeql.yml` | `durabletask-python`, CodeQL |
 | `pr-validation.yml` | `durabletask-go`, pull requests |
 | `samples-e2e.yml` | `durabletask-go`, samples |
-| `release.yml` | `durabletask-python`, `eng/ci/release.yml`. Off. |
+| `release.yml` | `durabletask-python`, `eng/ci/release.yml`. Publishes stable releases to crates.io. |
 
 ## Release
 
+For the first crates.io version only, create the tag on the tested `main`
+commit before you publish the GitHub release. From a clean checkout of that
+tag, run `cargo publish --locked --registry crates-io` with a short-lived token.
+Register the trusted publisher described below, then publish the GitHub release.
+The workflow checks the existing package against the tagged commit.
+
+For later versions, use the automated process.
+
 1. Move the entries under `## Unreleased` in `CHANGELOG.md` to the new version.
 2. Set the same version in `Cargo.toml` and `Cargo.lock`.
-3. Create the tag `v<version>` on a commit where all workflows pass.
-4. Run the workflow **Release** with that tag.
+3. Merge the pull request. Wait for the SDK, type check, emulator and parity workflows to pass on the same `main` commit.
+4. Create the tag `v<version>` on that commit and publish a stable GitHub release.
+5. Check the **Release** run and the [crate](https://crates.io/crates/durabletask-rust).
+
+The release job checks the tag, commit, version and successful builds. It runs
+`cargo publish --dry-run` before it requests a temporary crates.io credential.
+Trusted Publishing binds the repository, `release.yml` and the `crates-io`
+environment. Only version tags can use that environment. Forks, pull requests
+and prereleases cannot publish. A rerun checks the checksum and source commit
+of an existing version and leaves it in place.

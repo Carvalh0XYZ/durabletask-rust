@@ -96,6 +96,28 @@ impl FilePublication for Collision<'_> {
 }
 
 #[test]
+fn matching_rename_winner_is_flushed_and_readable_without_write_access() -> anyhow::Result<()> {
+    let dir = Directory::new();
+    let store = FileStore::new(&dir.0, 64)?;
+    let race = Collision {
+        winner: b"payload",
+        cancel: false,
+        stopped: Cell::new(false),
+    };
+    let location = store.publish_while(b"payload", &race, || true)?;
+    assert_eq!(fs::read_dir(&dir.0)?.count(), 1);
+    #[cfg(windows)]
+    let _reader = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Allow other readers, but reject any handle that requests write access.
+        let path = fs::read_dir(&dir.0)?.next().unwrap()?.path();
+        File::options().read(true).share_mode(1).open(path)?
+    };
+    assert_eq!(store.download(&location, 64)?, b"payload");
+    Ok(())
+}
+
+#[test]
 fn rename_collision_keeps_cancellation_and_original_io_error() -> anyhow::Result<()> {
     for winner in [b"payload".as_slice(), b"short"] {
         let dir = Directory::new();

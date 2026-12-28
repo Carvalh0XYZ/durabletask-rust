@@ -42,6 +42,12 @@ own protobuf compiler.
 
 ## Quick start
 
+To use the SDK in another project, run `cargo add durabletask-rust`.
+The library name in Rust stays `durabletask`, as in `use durabletask::Client;`.
+The package named `durabletask` on crates.io belongs to another project.
+
+To run the example from this repository, follow these steps.
+
 1. Start the DTS emulator:
 
    ```bash
