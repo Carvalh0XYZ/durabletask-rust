@@ -37,6 +37,14 @@ the pinned Go and Python sources and runs their own tests too.
 
 ## Release
 
+For the first crates.io version only, create the tag on the tested `main`
+commit before you publish the GitHub release. From a clean checkout of that
+tag, run `cargo publish --locked --registry crates-io` with a short-lived token.
+Register the trusted publisher described below, then publish the GitHub release.
+The workflow checks the existing package against the tagged commit.
+
+For later versions, use the automated process.
+
 1. Move the entries under `## Unreleased` in `CHANGELOG.md` to the new version.
 2. Set the same version in `Cargo.toml` and `Cargo.lock`.
 3. Merge the pull request. Wait for the SDK, type check, emulator and parity workflows to pass on the same `main` commit.

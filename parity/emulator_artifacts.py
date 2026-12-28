@@ -11,7 +11,7 @@ def _binary(debug: Path, name: str, executable: str) -> Path:
     # own executable from the shared target directory, never a glob match.
     relative = Path(executable).relative_to("/sdk/target/debug")
     stem, _, digest = relative.name.rpartition("-")
-    layouts = (Path("deps"), Path("build/durabletask") / digest / "out")
+    layouts = (Path("deps"), Path("build/durabletask-rust") / digest / "out")
     binary = debug / relative
     if (
         stem != name

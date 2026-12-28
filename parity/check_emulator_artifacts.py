@@ -13,7 +13,7 @@ def check(target: Path) -> None:
     storage = "archive_azurite"
     suites = {scheduler, storage}
     debug = target / "debug"
-    current = debug / "build/durabletask/35938645b0ff3491/out"
+    current = debug / "build/durabletask-rust/35938645b0ff3491/out"
     legacy = debug / "deps"
     current.mkdir(parents=True)
     legacy.mkdir()
