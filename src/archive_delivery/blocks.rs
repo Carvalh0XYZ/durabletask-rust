@@ -2,7 +2,8 @@
 //! Adapted from Microsoft durabletask-go/exporthistory/storage.go and
 //! internal/bloberrors/errors.go. See licenses/go.txt.
 //!
-//! Pass [BlockPort] to [crate::export_delivery::ArchiveSink]. Drive its receiver
+//! Pass [`BlockPort`](crate::archive_delivery::blocks::BlockPort) to
+//! [`ArchiveSink`](crate::export_delivery::ArchiveSink). Drive its receiver
 //! concurrently in an authenticated transport. Only the transport owns secrets.
 //! A stage is private to one attempt. Only a commit may replace an object.
 use crate::{
