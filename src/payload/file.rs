@@ -61,6 +61,7 @@ impl FileStore {
         &self,
         digest: &str,
         limit: usize,
+        for_sync: bool,
         mut active: impl FnMut() -> bool,
     ) -> Result<(File, Vec<u8>), PayloadError> {
         let mut check = || {
@@ -77,7 +78,12 @@ impl FileStore {
         if !path.symlink_metadata().map_err(storage)?.is_file() {
             return Err(PayloadError::InvalidReference);
         }
-        let mut file = File::open(path).map_err(storage)?;
+        // Windows requires write access for FlushFileBuffers on the verified handle.
+        let mut file = File::options()
+            .read(true)
+            .write(cfg!(windows) && for_sync)
+            .open(path)
+            .map_err(storage)?;
         let size = usize::try_from(file.metadata().map_err(storage)?.len()).unwrap_or(usize::MAX);
         check_size(size, limit.min(self.maximum))?;
         let mut bytes = Vec::new();
@@ -113,7 +119,7 @@ impl FileStore {
             .strip_prefix(PREFIX)
             .filter(|s| s.len() == 64 && s.bytes().all(|byte| byte.is_ascii_hexdigit()))
             .ok_or(PayloadError::InvalidReference)?;
-        Ok(self.read(digest, limit, active)?.1)
+        Ok(self.read(digest, limit, false, active)?.1)
     }
 
     /// Publish through trusted durability operations. Cancellation is checked
@@ -136,7 +142,7 @@ impl FileStore {
         let digest = sha256(data);
         let location = format!("{PREFIX}{digest}");
         let path = self.path(&digest);
-        match self.read(&digest, self.maximum, &mut active) {
+        match self.read(&digest, self.maximum, true, &mut active) {
             Ok((file, _)) => {
                 publication.sync_file(&file).map_err(storage)?;
                 publication.sync_directory(&self.root).map_err(storage)?;
@@ -175,7 +181,7 @@ impl FileStore {
         if let Err(error) = publication.rename(&pending.0, &path) {
             // A concurrent publisher may have won the race. Only reuse verified bytes.
             let (existing, _) = self
-                .read(&digest, self.maximum, &mut active)
+                .read(&digest, self.maximum, true, &mut active)
                 .map_err(|cause| PublicationFailure::classify(error, cause))?;
             publication.sync_file(&existing).map_err(storage)?;
         }

@@ -1,37 +1,91 @@
 # The counterpart of durabletask-python, eng/ci/release.yml.
-# Publication is off. To turn it on, the owner removes "if: false" from the job, sets
-# "publish = true" and the final crate name in Cargo.toml, and creates the environment
-# "crates-io" with a required reviewer and crates.io trusted publishing.
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Tag to publish, for example v0.1.0"
-        required: true
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
+concurrency:
+  group: crates-io-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release_durabletask:
-    name: Release durabletask
-    if: false
+  verify:
+    if: github.repository == 'Carvalh0XYZ/durabletask-rust' && !github.event.release.prerelease
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      publish: ${{ steps.registry.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the protected tag and the main branch build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
+          for workflow in durabletask typecheck durabletask-azuremanaged pr-validation; do
+            jq -e --arg file ".github/workflows/$workflow.yml" --arg sha "$GITHUB_SHA" '
+              [.workflow_runs[] | select(.head_sha == $sha and .path == $file)]
+              | max_by(.run_number) | .conclusion == "success"
+            ' "$RUNNER_TEMP/runs.json" || { echo "Missing successful main run for $workflow"; exit 1; }
+          done
+      - name: Check the package version and registry
+        id: registry
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          cargo metadata --locked --no-deps --format-version 1 | jq -e --arg version "$version" '
+            .packages | length == 1 and .[0].name == "durabletask-rust" and .[0].version == $version
+          '
+          status=$(curl -sSL -o "$RUNNER_TEMP/version.json" -w '%{http_code}' \
+            "https://crates.io/api/v1/crates/durabletask-rust/$version")
+          case "$status" in
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            200)
+              # The first upload uses a local token. Repeated releases must match its source.
+              curl -fsSL "https://static.crates.io/crates/durabletask-rust/durabletask-rust-$version.crate" -o "$RUNNER_TEMP/package.crate"
+              echo "$(jq -er '.version.checksum' "$RUNNER_TEMP/version.json")  $RUNNER_TEMP/package.crate" | sha256sum -c -
+              tar -xOzf "$RUNNER_TEMP/package.crate" "durabletask-rust-$version/.cargo_vcs_info.json" |
+                jq -e --arg sha "$GITHUB_SHA" '.git.sha1 == $sha and (.git.dirty != true)'
+              echo "publish=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Registry returned HTTP $status"; exit 1 ;;
+          esac
+      - name: Check publication from a clean tree
+        if: steps.registry.outputs.publish == 'true'
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          cargo +1.100.0 publish --locked --dry-run --registry crates-io
+
+  publish:
+    needs: verify
+    if: needs.verify.outputs.publish == 'true'
     environment: crates-io
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
-      - name: Set up Rust
-        run: rustup toolchain install 1.100.0 --profile minimal && rustup default 1.100.0
-      - name: Check the tag against the package version
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - name: Publish to crates.io
         env:
-          TAG: ${{ inputs.tag }}
-        run: test "$TAG" = "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-      - name: Check the package
-        run: cargo publish --locked --dry-run
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo +1.100.0 publish --locked --registry crates-io

@@ -9,6 +9,9 @@ Microsoft. See [NOTICE](NOTICE) and the texts in [licenses](licenses).
 
 ## Start
 
+Run `cargo add durabletask-rust` and import the library as `durabletask`.
+For example, use `use durabletask::Client;` in your Rust code.
+
 - [QUICKSTART.md](QUICKSTART.md) runs one workflow with a timer and an
   activity on the Microsoft emulator. It needs no cloud account.
 - `cargo run --example workflows -- all Taylor` runs retries, external events
