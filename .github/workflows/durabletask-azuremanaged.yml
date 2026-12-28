@@ -1,0 +1,37 @@
+# Adapted from durabletask-python, .github/workflows/durabletask-azuremanaged.yml
+# (MIT, Microsoft Corporation).
+name: Durable Task Scheduler (emulator)
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  # The emulator needs no Azure account. docs/managed-proof.md describes the run on the service.
+  run-docker-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install uv
+        run: python -m pip install "uv==0.14.0"
+      - name: Set up Rust
+        run: rustup toolchain install 1.100.0 --profile minimal && rustup default 1.100.0
+      - name: Build the proofs
+        run: cargo build --locked --features managed-proof --example interop --example business
+      - name: Rust and Python on one emulator
+        run: uv run --no-project --locked interop/proof.py
+      - name: Keep the evidence
+        if: always()
+        run: if [ -f target/interop.json ]; then cat target/interop.json; fi

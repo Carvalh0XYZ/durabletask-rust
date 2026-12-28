@@ -1,0 +1,37 @@
+# The counterpart of durabletask-python, eng/ci/release.yml.
+# Publication is off. To turn it on, the owner removes "if: false" from the job, sets
+# "publish = true" and the final crate name in Cargo.toml, and creates the environment
+# "crates-io" with a required reviewer and crates.io trusted publishing.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish, for example v0.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release_durabletask:
+    name: Release durabletask
+    if: false
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Set up Rust
+        run: rustup toolchain install 1.100.0 --profile minimal && rustup default 1.100.0
+      - name: Check the tag against the package version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "$TAG" = "v$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+      - name: Check the package
+        run: cargo publish --locked --dry-run

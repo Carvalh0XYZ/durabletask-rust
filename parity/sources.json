@@ -1,0 +1,10 @@
+{
+  "go": {
+    "revision": "3dee4c683e7e7859cef43b7d1f2889cc17fdc6cb",
+    "sha256": "2bff5ac078d265fdb3a6f83db1e3ede2f3e68d0adcb447f884350d3b66f21e44"
+  },
+  "python": {
+    "revision": "f9f754c8ea1f91ca0e800afa7933030ae3da2caa",
+    "sha256": "8da314a4bb324b6da82291bf72044bfd6d6472ff44840ec4303d381e0e95b25c"
+  }
+}

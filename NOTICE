@@ -1,0 +1,29 @@
+Durable Task for Rust
+
+This package contains Rust code adapted from four Microsoft projects. The
+authors of this package changed the original code: they translated it to Rust
+and altered its structure, names and error handling. Microsoft did not make,
+review or endorse this package.
+
+durabletask-go
+  https://github.com/microsoft/durabletask-go
+  Revision 3dee4c683e7e7859cef43b7d1f2889cc17fdc6cb
+  Copyright (c) Microsoft Corporation. Apache License 2.0, licenses/go.txt
+
+durabletask-python
+  https://github.com/microsoft/durabletask-python
+  Revision f9f754c8ea1f91ca0e800afa7933030ae3da2caa
+  Copyright (c) Microsoft Corporation. MIT License, licenses/python.txt
+
+durabletask-protobuf
+  https://github.com/microsoft/durabletask-protobuf
+  Revision 04ee712d611a74ce1235e8019ec74031b1102cc2
+  Copyright (c) Microsoft Corporation. MIT License, licenses/protobuf.txt
+  proto/orchestrator_service.proto is an unchanged copy.
+
+azure-sdk-for-go, module azidentity
+  https://github.com/Azure/azure-sdk-for-go
+  Version 1.14.1
+  Copyright (c) Microsoft Corporation. MIT License, licenses/azure-sdk-for-go.txt
+  Adapted: the default chain, the metadata service probe and the PowerShell
+  script.

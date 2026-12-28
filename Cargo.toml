@@ -1,0 +1,85 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "durabletask"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Rust client, worker and replay APIs for Azure Durable Task Scheduler"
+authors = ["The durabletask Rust authors"]
+license = "Apache-2.0"
+readme = "CRATE.md"
+rust-version = "1.100"
+keywords = ["azure", "durable", "workflow", "orchestration", "scheduler"]
+categories = ["api-bindings", "asynchronous"]
+# The package has no tests, parity evidence or managed proof. CI runs those from the source tree.
+include = [
+    "/src/**", "/proto/**", "/licenses/**", "/build.rs", "/Cargo.lock",
+    "/CRATE.md", "/NOTICE", "/LICENSE", "/CHANGELOG.md", "/QUICKSTART.md",
+    "/examples/quickstart.rs", "/examples/workflows.rs", "/examples/workflows/**",
+]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+ring = "0.17"
+subtle = "2.6"
+azure_core = { version = "1.1", optional = true }
+azure_identity = { version = "1.0", optional = true }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+prost = "0.14"
+prost-types = "0.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "time", "sync"] }
+tonic = { version = "0.14", features = ["tls-native-roots", "tls-ring"] }
+tonic-prost = "0.14"
+uuid = { version = "1", features = ["v4", "v5"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[build-dependencies]
+protoc-bin-vendored = "3"
+tonic-prost-build = "0.14"
+
+[features]
+managed-proof = [
+    "dep:azure_identity", "dep:azure_core", "tokio/io-util", "tokio/net", "tokio/process",
+]
+emulator-tests = []
+python-oracle = []
+
+[[test]]
+name = "archive_azurite"
+required-features = ["emulator-tests"]
+
+[[test]]
+name = "python_entities_emulator"
+required-features = ["emulator-tests"]
+
+[[test]]
+name = "payload_azurite"
+required-features = ["emulator-tests"]
+
+[[test]]
+name = "python_schedule_emulator"
+required-features = ["emulator-tests"]
+
+[[test]]
+name = "python_emulator"
+required-features = ["emulator-tests"]
+
+[[test]]
+name = "scheduler_emulator"
+required-features = ["emulator-tests"]
+
+[[example]]
+name = "managed"
+required-features = ["managed-proof"]
+
+[[example]]
+name = "business"
+required-features = ["managed-proof"]
