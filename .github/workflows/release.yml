@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'Carvalh0XYZ/durabletask-rust' && !github.event.release.prerelease
+    if: github.repository == 'ElyzeSolutions/durabletask-rust' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
