@@ -586,9 +586,12 @@ impl ManagedTransport {
                 {
                     return Err(Status::unauthenticated("cookie credentials require TLS").into());
                 }
-                let mut value: AsciiMetadataValue = provider()?.parse()?;
-                value.set_sensitive(true);
-                request.metadata_mut().append("cookie", value);
+                let supplied = provider()?;
+                if !supplied.is_empty() {
+                    let mut value: AsciiMetadataValue = supplied.parse()?;
+                    value.set_sensitive(true);
+                    request.metadata_mut().append("cookie", value);
+                }
             }
             let result = self
                 .invoke(generation, method, request, async |request| {
@@ -622,6 +625,7 @@ impl ManagedTransport {
     }
 
     /// Evaluate the cookie provider once per read attempt, including retries.
+    /// An empty string leaves the scheduler cookies unchanged for this attempt.
     /// Never call it on plaintext or persist its value on the channel.
     ///
     /// # Errors

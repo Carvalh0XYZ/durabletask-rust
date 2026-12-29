@@ -188,9 +188,17 @@ async fn credential_failure_prevents_dispatch() -> anyhow::Result<()> {
         .unwrap_err();
     assert_eq!(status(&error).code(), Code::Unauthenticated);
     assert_eq!(status(&error).message(), "credential failure");
+    // An empty credential on a later call must leave both stored values intact.
+    client
+        .read_with_cookie(InstanceRead::Get, Default::default(), || Ok(String::new()))
+        .await?;
     client.read(InstanceRead::Get, Default::default()).await?;
     let seen = f.scheduler.seen.lock().unwrap();
-    assert_eq!(seen.len(), 2);
+    assert_eq!(seen.len(), 3);
+    assert_eq!(
+        cookies(&seen[2].1),
+        expected(&[("route", "updated"), ("client", "first")])
+    );
     assert_eq!(
         cookies(&seen[1].1),
         expected(&[("route", "hello"), ("client", "first")])

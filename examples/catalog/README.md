@@ -68,10 +68,16 @@ local services. The managed transport test uses a loopback fixture.
 | replayanalysis | `scheduler_emulator::changed_code_fails_the_waiting_instance_and_serves_the_next` |
 | serviceoperations | `scheduler_emulator::filtered_purge_only_owned_completed_window` and `python_entities_emulator::cleanup_of_deleted_class_state_reports_scheduler_owned_cleanup` |
 
-These tests cannot establish a pass for the entire profile. The Go runner
-builds and runs each sample with a deadline, pipes Taylor to the external
-event program and requires a successful exit and a matching `SAMPLE_OK`
-receipt after cleanup. Authentication requires Azure DTS. Distributed
-tracing requires a collector receipt. Replay analysis also runs the static
-analyzer against safe and unsafe sources. Runtime replay rejection covers
-a different failure mode.
+The [profile](../../parity/profiles.json) requires all the Rust checks above
+and the collector check. It also requires the 21 Go commands in the upstream
+emulator workflow. The runner builds and runs each program with a deadline,
+passes Taylor to the external event program and verifies its exit and
+`SAMPLE_OK` receipt. The tracing program reads the collector output. The
+replay program also checks safe and unsafe inputs with the Go analyzer.
+The Rust replay test checks runtime behavior, not Go source diagnostics.
+
+The baseline skip remains visible. The separate emulator run writes
+`target/parity/go-samples.log`. The two managed Go commands, `authentication`
+and `serviceoperations`, require separate evidence from an empty, disposable
+Azure hub. CI never sends them to a shared hub. A passing Rust mapping does
+not certify a managed deployment.

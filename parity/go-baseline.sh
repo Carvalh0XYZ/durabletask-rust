@@ -13,7 +13,11 @@ uv run --no-project --python 3.14 parity/go_source.py
 cache="$(docker volume create)"
 dts=
 blob=
+collector=
+traces=
 cleanup() {
+  if [[ -n "$collector" ]]; then docker rm -f "$collector" >/dev/null; fi
+  if [[ -n "$traces" ]]; then docker volume rm "$traces" >/dev/null; fi
   if [[ -n "$blob" ]]; then docker rm -f "$blob" >/dev/null; fi
   if [[ -n "$dts" ]]; then docker rm -f "$dts" >/dev/null; fi
   docker volume rm "$cache" >/dev/null
@@ -37,7 +41,7 @@ for module in "${modules[@]}"; do
     }
 done
 # Share only a loopback network. Download dependencies before running any tests.
-dts="$(docker run -d --network none -e DTS_TASK_HUB_NAMES=default,filters "$dts_image")"
+dts="$(docker run -d --network none -e DTS_TASK_HUB_NAMES=default,filters,samples "$dts_image")"
 export AZURITE_ACCOUNTS="testaccount:$(openssl rand -base64 32)"
 export AZURITE_CONNECTION_STRING="DefaultEndpointsProtocol=http;AccountName=testaccount;AccountKey=${AZURITE_ACCOUNTS#*:};BlobEndpoint=http://127.0.0.1:10000/testaccount;"
 blob="$(docker run -d --network "container:$dts" -e AZURITE_ACCOUNTS mcr.microsoft.com/azure-storage/azurite:3.37.0)"
@@ -54,4 +58,26 @@ for module in "${modules[@]}"; do
     status=1
   fi
 done
+# Match the pinned sample workflow. Keep the real-service samples out of CI.
+# The sample runner builds each command, supplies input, checks its receipt
+# and runs the replay analyzer against both positive and negative fixtures.
+traces="$(docker volume create)"
+collector="$(docker run -d --network "container:$dts" --user 0:0 \
+  -v "$traces:/output" -e OTEL_CAPTURE_FILE=/output/traces.json \
+  -v "$root/samples/distributedtracing/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro" \
+  otel/opentelemetry-collector-contrib:0.160.0)"
+if ! docker run --rm "${common[@]}" --network "container:$dts" -w /src \
+  -e GOPROXY=off -e GOWORK=off -e DTS_SAMPLES_E2E=1 \
+  -e 'DTS_CONNECTION_STRING=Endpoint=http://127.0.0.1:8080;TaskHub=samples;Authentication=None' \
+  -e AZURE_STORAGE_CONNECTION_STRING="$AZURITE_CONNECTION_STRING" \
+  -e DTS_SAMPLE_ALLOW_INSECURE_STORAGE=1 -e DTS_SAMPLE_ISOLATED_TASKHUB=1 \
+  -v "$traces:/output:ro" -e OTEL_CAPTURE_FILE=/output/traces.json \
+  -e OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 \
+  "$image" go test ./tests/samples -run '^TestSamplesE2E$' \
+    -skip '^TestSamplesE2E/(authentication|serviceoperations)$' -count=1 -timeout=20m -v \
+    >"$out/go-samples.log" 2>&1; then
+  grep -E 'FAIL|did not validate|missing|^# ' "$out/go-samples.log" >&2 || true
+  exit 1
+fi
+grep 'SAMPLE_OK ' "$out/go-samples.log"
 exit "$status"
