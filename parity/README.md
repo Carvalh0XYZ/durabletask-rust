@@ -335,13 +335,12 @@ mappings must appear in the Go JSON stream in CI.
 
 ## Read the evidence
 
-The existing path selector runs `parity/ci.sh` for SDK changes. The Go baseline
+The release parity workflow runs `parity/ci.sh` on `main` for package manifest changes or by manual dispatch. The Go baseline
 runs the original tests in all three modules with Go 1.26.0, a local emulator
 and local blob storage. The test containers share a loopback-only network
 after dependencies download. Two opt-in profiles have explicit skip reasons
-in `report.py`. The samples profile launches separate programs and the
-continue-as-new batching experiment needs separate admission. Both remain
-visible gaps.
+in `report.py`. The separate samples run uses its own emulator hub, Azurite and a trace
+collector. The continue-as-new batching experiment needs separate admission.
 
 The Go runner executes one package at a time with `-p=1 -count=1`. This
 removes competition between package tests without changing concurrency
@@ -397,7 +396,7 @@ Functions and business workloads unqualified.
 
 Read `target/parity/summary.json`, `go-cases.json` and `python-cases.json`.
 Each row reports an exact source ID. A Rust pass requires an explicit entry
-in `equivalents.json` and a passing Rust test. A missing or ignored equivalent
+in `equivalents.json` or `profiles.json` and a pass for each required check. A missing or ignored equivalent
 counts as skipped. Cases without a mapping remain unmapped unless a documented
 language-only rule in `exclusions.json` applies. Go baseline and Python adapter
 outcomes have separate fields. The summary also lists provisional IDs.
@@ -410,21 +409,23 @@ It omits both the passing and the outstanding Functions cases. The report
 shows these separately in `deferred_functions`. The full inventory and managed
 qualification remain separate from the release parity result.
 
-These cases stay unmapped:
+The [group mappings](profiles.json) require every listed Rust result.
+The Go scheduler cookie test runs its subtests in a child process. Its one
+visible result requires TLS, origin, explicit port, retry, reconnect, stream,
+caller precedence and failed or empty credential checks. Rust accepts one
+provider per read. Go-specific interceptor and last-option syntax has no
+direct Rust equivalent.
 
-- The Azure Functions host cases. No run on the host proves them.
-- `TestSchedulerCookieTransports`. The Rust affinity tests cover the cookie
-  scope, updates, caller precedence and reconnects. They do not cover every
-  subtest for alternate authorities and credentials for one call.
-- The separate Go sample profile. See [sample coverage](../examples/catalog/README.md).
+The [sample profile](../examples/catalog/README.md) also requires the upstream
+emulator commands to finish with matching receipts. CI keeps the managed
+commands separate. Functions host cases remain deferred.
 
 `report.py --require-complete` rejects incomplete coverage.
 The [managed proof guide](../docs/managed-proof.md) uses synthetic workflows.
 CI skips the opt-in Go same-batch experiment. The Rust equivalent abandons
 the timer lease directly to check service batching and ordered carryover.
 Worker shutdown during abandonment requires a separate check. CI leaves managed qualification pending for the revision under
-test. These results do not grant any additional upstream mappings or
-authorize a workflow migration.
+test. These results do not authorize a workflow migration.
 
 ## Buffered history failure cases
 

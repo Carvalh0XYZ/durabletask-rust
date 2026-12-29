@@ -31,9 +31,14 @@ the pinned Go and Python sources and runs their own tests too.
 | `durabletask-azuremanaged.yml` | `durabletask-python`, scheduler package |
 | `typecheck.yml` | `durabletask-python`, types |
 | `codeql.yml` | `durabletask-python`, CodeQL |
-| `pr-validation.yml` | `durabletask-go`, pull requests |
+| `release-parity.yml` | Extends `durabletask-go` validation with Python and Rust comparisons. |
 | `samples-e2e.yml` | `durabletask-go`, samples |
 | `release.yml` | `durabletask-python`, `eng/ci/release.yml`. Publishes stable releases to crates.io. |
+
+New commits to a pull request cancel its previous runs of the same workflow.
+The Rust tests, Clippy, package, type checks and scheduler emulator still run on
+each pull request. The full comparison runs on `main` when `Cargo.toml` changes,
+including a version bump. Tags reuse the checked commit.
 
 ## Release
 
@@ -47,7 +52,8 @@ For later versions, use the automated process.
 
 1. Move the entries under `## Unreleased` in `CHANGELOG.md` to the new version.
 2. Set the same version in `Cargo.toml` and `Cargo.lock`.
-3. Merge the pull request. Wait for the SDK, type check, emulator and parity workflows to pass on the same `main` commit.
+3. Merge the pull request. Wait for the SDK, type check, emulator and **Release parity** workflows to pass on the same `main` commit.
+   If you fix a release without changing `Cargo.toml`, run **Release parity** from the Actions tab on `main` before tagging the new commit.
 4. Create the tag `v<version>` on that commit and publish a stable GitHub release.
 5. Check the **Release** run and the [crate](https://crates.io/crates/durabletask-rust).
 

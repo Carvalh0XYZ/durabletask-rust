@@ -1,0 +1,141 @@
+{
+  "cookies": [
+    "managed_transport::affinity::scheduler_cookie_origin_and_transport_are_checked_on_every_attempt",
+    "managed_transport::affinity::scheduler_cookie_headers_and_trailers_respect_method_and_caller_scope",
+    "managed_transport::affinity::cloned_owners_share_expiry_but_foreign_attempts_cannot_modify_routes",
+    "managed_transport::affinity::tonic_attempt_preserves_status_and_applies_error_trailers",
+    "managed_transport::affinity::dispatch::hello_and_failed_attempts_update_only_their_logical_client",
+    "managed_transport::affinity::dispatch::history_trailers_replace_then_delete_in_receipt_order",
+    "managed_transport::affinity::dispatch::listener_history_trailer_routes_owned_completion",
+    "managed_transport::affinity::dispatch::worker_restart_observes_terminal_intake_metadata",
+    "managed_transport::affinity::dispatch::silent_intake_starts_independent_workers_without_sharing_client_routes",
+    "managed_transport::affinity::dispatch::worker_restart_uses_the_last_intake_route",
+    "managed_transport::affinity::explicit_metadata_precedes_affinity_and_unverified_attempts_are_inert",
+    "managed_transport::affinity::custom_stream_cannot_inherit_cookie_authority",
+    "managed_transport::affinity::sdk_authority_preserves_dns_and_ipv6_port_scope",
+    "managed_transport::affinity::credentials::retry_refreshes_credentials_and_keeps_response_cookies",
+    "managed_transport::affinity::credentials::credential_failure_prevents_dispatch",
+    "managed_transport::affinity::credentials::mismatched_authority_fails_before_hello",
+    "managed_transport::recover::secure_cookie_provider_is_never_evaluated_on_plaintext",
+    "managed_transport::connector::local_worker::worker_routes_follow_completion_retries_and_automatic_reconnect"
+  ],
+  "samples": {
+    "durabletaskscheduler": [
+      "scheduler_emulator::sequence_metadata_and_purge"
+    ],
+    "parallel": [
+      "scheduler_emulator::registry::concurrent_instances_join_all_activity_branches",
+      "scheduler_emulator::approval_or_durable_timer"
+    ],
+    "coroutines": [
+      "scheduler_emulator::registry::channel_yields_to_durable_branches_or_fails_deadlock",
+      "scheduler_emulator::registry::cancellation_before_first_yield_survives_replay"
+    ],
+    "timers": [
+      "scheduler_emulator::split_long_timer_history",
+      "python_emulator::chunked_timer_replays_every_interval",
+      "scheduler_emulator::registry::signals_follow_timer_across_resume_and_worker_handoff"
+    ],
+    "externalevents": [
+      "scheduler_emulator::event_delivery_survives_sender_replay",
+      "python_emulator::either_external_event_can_win_and_cancel_its_competitor",
+      "scheduler_emulator::approval_or_durable_timer"
+    ],
+    "suborchestrations": [
+      "python_emulator::ten_children_fan_out_and_complete_thirty_activities",
+      "scheduler_emulator::registry::recovery::deep_failure_survives_activity_child_and_parent_settlements"
+    ],
+    "retries": [
+      "python_emulator::nested_retry_attempts",
+      "scheduler_emulator::child_retry_and_two_rollovers",
+      "scheduler_emulator::registry::recovery::missing_activity_bypasses_retry_predicate",
+      "retry_policy::cancellation_and_non_retriable_failures_bypass_the_handler"
+    ],
+    "rewind": [
+      "scheduler_emulator::rewind_replays_success_and_reruns_failed_activity",
+      "python_entities_emulator::rewind_retries_only_failed_attempts_and_rejects_invalid_roots",
+      "python_entities_emulator::rewind_recovers_retained_and_purged_children_on_dts"
+    ],
+    "continueasnew": [
+      "python_emulator::ordered_events_and_rollover",
+      "scheduler_emulator::current_raw_history_and_pinned_continue_as_new",
+      "scheduler_emulator::child_retry_and_two_rollovers"
+    ],
+    "management": [
+      "scheduler_emulator::restart_preserves_input_and_tags",
+      "scheduler_emulator::continuation_pages_equal_large_query",
+      "scheduler_emulator::terminate_timer_and_batch_purge",
+      "scheduler_emulator::completed_instance_reuse_policies",
+      "scheduler_emulator::suspended_events_resume_in_order_and_termination_keeps_output",
+      "scheduler_emulator::single_purge_preserves_control"
+    ],
+    "scheduledtasks": [
+      "python_schedule_emulator::create_describe_and_run",
+      "python_schedule_emulator::update_interval_and_input",
+      "python_schedule_emulator::pause_and_resume",
+      "python_schedule_emulator::list_schedules_with_prefix_and_status",
+      "python_schedule_emulator::delete_removes_schedule"
+    ],
+    "versioning": [
+      "scheduler_emulator::registry::strict_workers_share_name_without_crossing_versions",
+      "scheduler_emulator::registry::older_worker_accepts_legacy_and_leaves_newer_work"
+    ],
+    "entity": [
+      "python_entities_emulator::locked_calls_exclude_competitors_and_release_after_user_exit",
+      "python_entities_emulator::client_delayed_signal_is_deferred",
+      "python_entities_emulator::entity_signals_persist_class_and_function_state_and_query_metadata",
+      "python_entities_emulator::workflow_calls_signals_and_entity_effects_cross_the_scheduler"
+    ],
+    "dataconverter": [
+      "scheduler_emulator::registry::converter_crosses_activity_and_version_boundary",
+      "history_readers::typed_readers_route_custom_payloads_and_skip_absent_events",
+      "converter_types::converter_overrides_recurse_and_are_rechecked_on_the_same_handler",
+      "executor_events::rollover_converts_only_the_selected_typed_event"
+    ],
+    "largepayloads": [
+      "payload_azurite::dts_externalizes_large_inputs_and_outputs_but_keeps_small_inputs_inline",
+      "payload_azurite::dts_transfers_large_external_events_and_termination_output",
+      "payload_azurite::blob_service::v2_fan_out_externalizes_both_echoes_before_completion_limit"
+    ],
+    "history": [
+      "scheduler_emulator::current_raw_history_and_pinned_continue_as_new",
+      "streamed_history::many_small_chunks_keep_service_order",
+      "streamed_history::streamed_and_inline_replay_make_the_same_wait_and_completion_decisions",
+      "scheduler_emulator::history::scheduled_retry_preserves_tags_and_pinned_context"
+    ],
+    "observability": [
+      "scheduler_emulator::activity_tags_and_completion_scope",
+      "scheduler_emulator::history::scheduled_retry_preserves_tags_and_pinned_context",
+      "scheduler_emulator::trace_service::enabled_tree_and_independent_entity_roots"
+    ],
+    "worker": [
+      "scheduler_emulator::drained_worker_leaves_queued_work_for_restart",
+      "worker_drain::duplicate_shutdown_keeps_the_lease_through_execution_and_acknowledgement",
+      "worker_drain::fresh_run_accepts_work_after_prior_stop_and_needs_no_external_handle",
+      "worker_sessions::stop_drains_registered_queue_and_preserves_the_stream_until_release"
+    ],
+    "authentication": [
+      "managed_transport::connector::local_worker::connection_string_authenticates_a_tls_read",
+      "managed_transport::connector::local_worker::client_refresh_and_replacement_retain_government_scope_and_limits",
+      "managed_transport::connector::local_worker::owned_worker_rotates_and_retires_three_completion_connections",
+      "managed_transport::connector::local_worker::rejected_root_or_ip_never_reaches_credentials_or_hello"
+    ],
+    "distributedtracing": [
+      "scheduler_emulator::trace_service::propagation_through_children_failure_timer_and_events",
+      "delivery_tracing::collector_matches_one_trace_and_role"
+    ],
+    "exporthistory": [
+      "archive_azurite::export_scheduler::scheduler_exports_two_generations_to_azurite",
+      "archive_azurite::opaque_gzip_round_trip_and_overwrite",
+      "export_client::go_delete_only_cleans_the_generation_returned_by_the_entity"
+    ],
+    "replayanalysis": [
+      "scheduler_emulator::changed_code_fails_the_waiting_instance_and_serves_the_next",
+      "workflow_context::instance_and_pre_epoch_clock_select_distinct_uuid_streams"
+    ],
+    "serviceoperations": [
+      "scheduler_emulator::filtered_purge_only_owned_completed_window",
+      "python_entities_emulator::cleanup_of_deleted_class_state_reports_scheduler_owned_cleanup"
+    ]
+  }
+}

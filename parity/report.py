@@ -12,6 +12,7 @@ OUT = HERE.parent / "target/parity"
 FUNCTIONS = "tests/azure-functions-durable/"
 MODULE = "tests/durabletask-azuremanaged/test_dts_orchestration_e2e.py::"
 # These opt-in profiles are separate from Microsoft's PR validation job.
+MANAGED_SAMPLES = ("authentication", "serviceoperations")
 EXPECTED_SKIPS = {
     "tests/samples::TestSamplesE2E": "Separate sample profile.",
     "tests/durabletaskscheduler::TestDTSContinueAsNewSameNewEventsBatch": (
@@ -204,13 +205,47 @@ def rust_results() -> dict[str, str]:
     for log in OUT.glob("rust-*.log"):
         suite = log.stem.removeprefix("rust-")
         for test, status in re.findall(
-            r"^test (\S+) \.\.\. (ok|FAILED|ignored)", log.read_text(), re.M
+            r"^test (\S+) \.\.\. (ok|FAILED|ignored)", log.read_text(), re.MULTILINE
         ):
             results[f"{suite}::{test}"] = {
                 "ok": "pass",
                 "FAILED": "fail",
                 "ignored": "skip",
             }[status]
+    return results
+
+
+def profiles(rust: dict[str, str], errors: list[str]) -> dict[str, dict[str, str]]:
+    """Require every observation for upstream tests that run a whole program group."""
+    groups = load(HERE / "profiles.json")
+    samples = groups["samples"]
+    listed = load(OUT / "go-samples.json").get("listed", [])
+    catalog_ok = sorted(samples) == sorted(listed) and all(samples.values())
+    if not catalog_ok:
+        errors.append("Rust sample coverage differs from the pinned Go catalog")
+    # The two managed commands need a disposable Azure hub. Never run them in CI.
+    expected = set(samples).difference(MANAGED_SAMPLES)
+    log = OUT / "go-samples.log"
+    output = log.read_text() if log.exists() else ""
+    receipts = re.findall(r"\bSAMPLE_OK (\w+)\s*$", output, re.MULTILINE)
+    passed = re.findall(r"^\s*--- PASS: TestSamplesE2E/(\w+) ", output, re.MULTILINE)
+    receipts_ok = sorted(receipts) == sorted(passed) == sorted(expected)
+    if not receipts_ok:
+        errors.append(
+            "Missing, duplicate or unexpected Go sample receipts or test results"
+        )
+    checks = {
+        "durabletaskscheduler::TestSchedulerCookieTransports": groups["cookies"],
+        "tests/samples::TestSamplesE2E": [
+            test for tests in samples.values() for test in tests
+        ],
+    }
+    results = {
+        name: {test: rust.get(test, "missing") for test in tests}
+        for name, tests in checks.items()
+    }
+    if not catalog_ok or not receipts_ok:
+        results["tests/samples::TestSamplesE2E"]["Go sample profile"] = "fail"
     return results
 
 
@@ -242,7 +277,10 @@ def main() -> None:
             if name in cases:
                 raise ValueError(f"duplicate mapping: {name}")
             cases[name] = equivalent
-    summary: dict[str, Any] = {"errors": errors, "pins": pins}
+    evidence = profiles(rust, errors)
+    for name in evidence.keys() - baseline.keys():
+        errors.append(f"Missing Go profile: {name}")
+    summary: dict[str, Any] = {"errors": errors, "pins": pins, "profiles": evidence}
     go = declared | baseline.keys()
     parents = go_parents(set(baseline))
     unknown = set(cases) - go - python
@@ -277,6 +315,19 @@ def main() -> None:
                 raise ValueError(f"conflicting mapping: {name}")
             if exclusion:
                 status = "excluded"
+            elif name in evidence:
+                if test:
+                    raise ValueError(f"duplicate profile mapping: {name}")
+                observations = evidence[name]
+                status = (
+                    "pass"
+                    if observations and set(observations.values()) == {"pass"}
+                    else "fail"
+                )
+                if baseline.get(name) != "pass" and name not in EXPECTED_SKIPS:
+                    status = "fail"
+                if status != "pass":
+                    errors.append(f"Incomplete profile: {name}")
             elif test:
                 status = rust.get(test, "skip")
             else:
@@ -291,19 +342,19 @@ def main() -> None:
                 elif status != "excluded":
                     release[status] += 1
             rows.append(
-                dict(
-                    id=name,
-                    rust=status,
-                    equivalent=test,
-                    reason=exclusion,
-                    baseline=baseline.get(name)
+                {
+                    "id": name,
+                    "rust": status,
+                    "equivalent": list(evidence[name]) if name in evidence else test,
+                    "reason": exclusion,
+                    "baseline": baseline.get(name)
                     if source == "go"
                     else originals.get(name, services.get(name)),
-                    baseline_skip_reason=EXPECTED_SKIPS.get(name)
+                    "baseline_skip_reason": EXPECTED_SKIPS.get(name)
                     if baseline.get(name) == "skip"
                     else None,
-                    rust_client_python_worker=client.get(name),
-                )
+                    "rust_client_python_worker": client.get(name),
+                }
             )
         (OUT / f"{source}-cases.json").write_text(json.dumps(rows, indent=2) + "\n")
         summary[source] = {"ids": len(ids), "rust": dict(counts)}
@@ -364,6 +415,7 @@ def main() -> None:
         and not errors
         and release["pass"] == release.total(),
     }
+    summary["managed_go_samples"] = dict.fromkeys(MANAGED_SAMPLES, "pending")
     summary["managed_qualification"] = "pending"
     summary["complete"] = (
         not errors

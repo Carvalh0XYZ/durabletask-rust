@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## 0.1.2
+
+- Omit empty per-call cookie headers and preserve the scheduler route on managed reads.
+
 ## 0.1.1
 
 - Use the package name `durabletask-rust` on crates.io. Rust imports still use `durabletask`.
