@@ -50,13 +50,14 @@ jobs:
           cargo metadata --locked --no-deps --format-version 1 | jq -e --arg version "$version" '
             .packages | length == 1 and .[0].name == "durabletask-rust" and .[0].version == $version
           '
-          status=$(curl -sSL -o "$RUNNER_TEMP/version.json" -w '%{http_code}' \
+          agent="durabletask-rust release (https://github.com/$GITHUB_REPOSITORY)"
+          status=$(curl -sSL --user-agent "$agent" -o "$RUNNER_TEMP/version.json" -w '%{http_code}' \
             "https://crates.io/api/v1/crates/durabletask-rust/$version")
           case "$status" in
             404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
             200)
               # The first upload uses a local token. Repeated releases must match its source.
-              curl -fsSL "https://static.crates.io/crates/durabletask-rust/durabletask-rust-$version.crate" -o "$RUNNER_TEMP/package.crate"
+              curl -fsSL --user-agent "$agent" "https://static.crates.io/crates/durabletask-rust/durabletask-rust-$version.crate" -o "$RUNNER_TEMP/package.crate"
               echo "$(jq -er '.version.checksum' "$RUNNER_TEMP/version.json")  $RUNNER_TEMP/package.crate" | sha256sum -c -
               tar -xOzf "$RUNNER_TEMP/package.crate" "durabletask-rust-$version/.cargo_vcs_info.json" |
                 jq -e --arg sha "$GITHUB_SHA" '.git.sha1 == $sha and (.git.dirty != true)'
