@@ -12,6 +12,7 @@ OUT = HERE.parent / "target/parity"
 FUNCTIONS = "tests/azure-functions-durable/"
 MODULE = "tests/durabletask-azuremanaged/test_dts_orchestration_e2e.py::"
 # These opt-in profiles are separate from Microsoft's PR validation job.
+MANAGED_SAMPLES = ("authentication", "serviceoperations")
 EXPECTED_SKIPS = {
     "tests/samples::TestSamplesE2E": "Separate sample profile.",
     "tests/durabletaskscheduler::TestDTSContinueAsNewSameNewEventsBatch": (
@@ -223,7 +224,7 @@ def profiles(rust: dict[str, str], errors: list[str]) -> dict[str, dict[str, str
     if not catalog_ok:
         errors.append("Rust sample coverage differs from the pinned Go catalog")
     # The two managed commands need a disposable Azure hub. Never run them in CI.
-    expected = set(samples) - {"authentication", "serviceoperations"}
+    expected = set(samples).difference(MANAGED_SAMPLES)
     log = OUT / "go-samples.log"
     output = log.read_text() if log.exists() else ""
     receipts = re.findall(r"\bSAMPLE_OK (\w+)\s*$", output, re.MULTILINE)
@@ -414,6 +415,7 @@ def main() -> None:
         and not errors
         and release["pass"] == release.total(),
     }
+    summary["managed_go_samples"] = dict.fromkeys(MANAGED_SAMPLES, "pending")
     summary["managed_qualification"] = "pending"
     summary["complete"] = (
         not errors

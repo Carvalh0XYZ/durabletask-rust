@@ -396,7 +396,7 @@ Functions and business workloads unqualified.
 
 Read `target/parity/summary.json`, `go-cases.json` and `python-cases.json`.
 Each row reports an exact source ID. A Rust pass requires an explicit entry
-in `equivalents.json` and a passing Rust test. A missing or ignored equivalent
+in `equivalents.json` or `profiles.json` and a pass for each required check. A missing or ignored equivalent
 counts as skipped. Cases without a mapping remain unmapped unless a documented
 language-only rule in `exclusions.json` applies. Go baseline and Python adapter
 outcomes have separate fields. The summary also lists provisional IDs.

@@ -67,7 +67,7 @@ collector="$(docker run -d --network "container:$dts" --user 0:0 \
   -v "$root/samples/distributedtracing/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro" \
   otel/opentelemetry-collector-contrib:0.160.0)"
 if ! docker run --rm "${common[@]}" --network "container:$dts" -w /src \
-  -e GOPROXY=off -e GOWORK=off -e DTS_SAMPLES_E2E=1 \
+  -e GOPROXY=off -e GOWORK=off -e DTS_SAMPLES_E2E=1 -e DTS_SAMPLES_RACE=1 \
   -e 'DTS_CONNECTION_STRING=Endpoint=http://127.0.0.1:8080;TaskHub=samples;Authentication=None' \
   -e AZURE_STORAGE_CONNECTION_STRING="$AZURITE_CONNECTION_STRING" \
   -e DTS_SAMPLE_ALLOW_INSECURE_STORAGE=1 -e DTS_SAMPLE_ISOLATED_TASKHUB=1 \

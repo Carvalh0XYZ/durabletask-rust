@@ -530,6 +530,7 @@ mod local_worker {
     type SendWork = mpsc::Sender<Result<WorkItem, Status>>;
     #[derive(Default)]
     struct Log {
+        cookie_retries: bool,
         calls: Vec<(String, usize, http::HeaderMap)>,
         replies: Vec<ActivityResponse>,
         stream: Option<SendWork>,
@@ -561,6 +562,10 @@ mod local_worker {
                 .calls
                 .push((method.clone(), peer, req.headers().clone()));
             let hub = self.clone();
+            let cookie_attempt = {
+                let log = self.0.lock().unwrap();
+                log.cookie_retries.then_some(log.replies.len())
+            };
             Box::pin(async move {
                 macro_rules! rpc {
                     ($kind:ident,$in:ty,$out:ty) => {
@@ -569,14 +574,30 @@ mod local_worker {
                             .await
                     };
                 }
-                Ok(match method.as_str() {
+                let mut reply = match method.as_str() {
                     "Hello" => rpc!(unary, (), ()),
                     "GetWorkItems" => rpc!(server_streaming, GetWorkItemsRequest, WorkItem),
                     "CompleteActivityTask" => rpc!(unary, ActivityResponse, CompleteTaskResponse),
                     "GetInstance" => rpc!(unary, GetInstanceRequest, GetInstanceResponse),
                     "RaiseEvent" => rpc!(unary, RaiseEventRequest, RaiseEventResponse),
                     _ => Status::unimplemented("unexpected RPC").into_http(),
-                })
+                };
+                if let Some(attempt) = cookie_attempt {
+                    let cookie = match method.as_str() {
+                        "Hello" => format!("route=hello{attempt}"),
+                        "GetWorkItems" => "intake=received".to_owned(),
+                        "CompleteActivityTask" if attempt % 3 != 2 => {
+                            reply = Status::unavailable("retry completion").into_http();
+                            format!("route=retry{attempt}")
+                        }
+                        _ => return Ok(reply),
+                    };
+                    reply.headers_mut().append(
+                        "set-cookie",
+                        format!("{cookie}; Secure; Path=/").parse().unwrap(),
+                    );
+                }
+                Ok(reply)
             })
         }
     }
@@ -638,7 +659,12 @@ mod local_worker {
             assert_eq!(subscription.max_concurrent_activity_work_items, 1000);
             assert_eq!(subscription.max_concurrent_orchestration_work_items, 1000);
             let (tx, rx) = mpsc::channel(7);
-            for task_id in 0..6 {
+            let count = if self.0.lock().unwrap().cookie_retries {
+                1
+            } else {
+                6
+            };
+            for task_id in 0..count {
                 tx.try_send(Ok(WorkItem {
                     completion_token: format!("lease-{task_id}"),
                     request: Some(Item::ActivityRequest(ActivityRequest {
@@ -811,6 +837,108 @@ mod local_worker {
             )
             .await
     }
+    #[tokio::test]
+    async fn worker_routes_follow_completion_retries_and_automatic_reconnect() -> anyhow::Result<()>
+    {
+        let (socket, hub) = serve(LOOPBACK)?;
+        hub.0.lock().unwrap().cookie_retries = true;
+        let worker = open(&socket, RpcRole::Worker).await?;
+        let mut listener = worker.listen(subscription(), None).await?;
+        let mut peers = std::collections::HashSet::new();
+        for start in [0, 3] {
+            if start != 0 {
+                assert_eq!(listener.step(&Echo).await?, Outcome::Reconnected);
+            }
+            assert_eq!(listener.step(&Echo).await?, Outcome::Completed);
+            let mut log = hub.0.lock().unwrap();
+            let calls = std::mem::take(&mut log.calls);
+            assert_eq!(calls.len(), 5);
+            assert_eq!(calls[0].0, "Hello");
+            assert_eq!(calls[1].0, "GetWorkItems");
+            assert_eq!(calls[0].1, calls[1].1);
+            assert!(peers.insert(calls[0].1));
+            let cookies = |idx: usize| {
+                calls[idx]
+                    .2
+                    .get_all("cookie")
+                    .iter()
+                    .flat_map(|v| v.to_str().unwrap().split(';'))
+                    .map(str::trim)
+                    .collect::<Vec<_>>()
+            };
+            if start == 0 {
+                assert!(cookies(0).is_empty());
+            } else {
+                assert!(cookies(0).contains(&"route=retry1"));
+            }
+            let first = format!("route=hello{start}");
+            assert!(cookies(1).contains(&first.as_str()));
+            for (i, route) in [
+                first,
+                format!("route=retry{start}"),
+                format!("route=retry{}", start + 1),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let (method, peer, fields) = &calls[i + 2];
+                assert_eq!(method, "CompleteActivityTask");
+                assert!(peers.insert(*peer));
+                assert_eq!(fields["workerid"], "one-worker");
+                assert!(
+                    fields["authorization"]
+                        .to_str()?
+                        .starts_with("Bearer synthetic-")
+                );
+                let values = cookies(i + 2);
+                assert_eq!(values.len(), 2);
+                assert!(values.contains(&route.as_str()), "{values:?}");
+                assert!(values.contains(&"intake=received"));
+            }
+            assert_eq!(log.replies.len(), start + 3);
+            assert!(log.replies.iter().all(|r| r.completion_token == "lease-0"));
+            if start == 0 {
+                log.stream
+                    .take()
+                    .unwrap()
+                    .try_send(Err(Status::unavailable("disconnect")))
+                    .unwrap();
+            }
+        }
+        worker.close().await;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn connection_string_authenticates_a_tls_read() -> anyhow::Result<()> {
+        let (socket, hub) = serve(LOOPBACK)?;
+        let opts = ConnectionOptions::<AsyncCredential>::parse(
+            &format!(
+                "Endpoint={};TaskHub=test-hub;Authentication=DefaultAzure",
+                socket.endpoint
+            ),
+            None,
+        )?;
+        let prepared = PreparedConnector::prepare(&opts, RpcRole::Client, None, |spec| {
+            assert_eq!(spec.mode, Mode::DefaultAzure);
+            Ok(options(&socket).credential.unwrap())
+        })?;
+        let client = prepared
+            .open_with_root(socket.root.clone(), Arc::new(|| 0), settings())
+            .await?;
+        assert_eq!(
+            client.fetch("authenticated", false).await?.instance_id,
+            "authenticated"
+        );
+        let log = hub.0.lock().unwrap();
+        assert_eq!(log.calls.len(), 2);
+        for (_, _, headers) in &log.calls {
+            assert_eq!(headers["authorization"], "Bearer synthetic-1");
+            assert_eq!(headers["taskhub"], "test-hub");
+        }
+        Ok(())
+    }
+
     #[tokio::test]
     async fn owned_worker_rotates_and_retires_three_completion_connections() -> anyhow::Result<()> {
         let (mut socket, hub) = serve(LOOPBACK)?;

@@ -62,7 +62,7 @@ local services. The managed transport test uses a loopback fixture.
 | history | `scheduler_emulator::current_raw_history_and_pinned_continue_as_new` |
 | observability | `scheduler_emulator::activity_tags_and_completion_scope` |
 | worker | `scheduler_emulator::drained_worker_leaves_queued_work_for_restart` |
-| authentication | `managed_transport::managed_worker_preserves_policy_token_and_failure_diagnostics` |
+| authentication | `managed_transport::connector::local_worker::connection_string_authenticates_a_tls_read` |
 | distributedtracing | `scheduler_emulator::trace_service::propagation_through_children_failure_timer_and_events` |
 | exporthistory | `archive_azurite::export_scheduler::scheduler_exports_two_generations_to_azurite` |
 | replayanalysis | `scheduler_emulator::changed_code_fails_the_waiting_instance_and_serves_the_next` |
