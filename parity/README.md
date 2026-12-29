@@ -335,7 +335,7 @@ mappings must appear in the Go JSON stream in CI.
 
 ## Read the evidence
 
-The existing path selector runs `parity/ci.sh` for SDK changes. The Go baseline
+The release parity workflow runs `parity/ci.sh` on `main` for package manifest changes or by manual dispatch. The Go baseline
 runs the original tests in all three modules with Go 1.26.0, a local emulator
 and local blob storage. The test containers share a loopback-only network
 after dependencies download. Two opt-in profiles have explicit skip reasons

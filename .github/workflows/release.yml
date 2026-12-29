@@ -35,10 +35,11 @@ jobs:
           [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$GITHUB_SHA"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
-          for workflow in durabletask typecheck durabletask-azuremanaged pr-validation; do
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=main&head_sha=$GITHUB_SHA&per_page=100" > "$RUNNER_TEMP/runs.json"
+          for workflow in durabletask typecheck durabletask-azuremanaged release-parity; do
             jq -e --arg file ".github/workflows/$workflow.yml" --arg sha "$GITHUB_SHA" '
-              [.workflow_runs[] | select(.head_sha == $sha and .path == $file)]
+              [.workflow_runs[] | select(.head_sha == $sha and .path == $file and
+                (.event == "push" or ($file == ".github/workflows/release-parity.yml" and .event == "workflow_dispatch")))]
               | max_by(.run_number) | .conclusion == "success"
             ' "$RUNNER_TEMP/runs.json" || { echo "Missing successful main run for $workflow"; exit 1; }
           done
